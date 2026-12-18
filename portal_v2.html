@@ -501,6 +501,10 @@ th{color:var(--mut);font-weight:500}td.n{text-align:right;font-variant-numeric:t
     <div class="card-hd" style="cursor:pointer" onclick="tkaToggleQuota()"><div><span class="card-title">&#128202; การจัดสรรโควต้าคงเหลือตามสัดส่วน</span><div style="font-size:10px;color:var(--mut);margin-top:2px">เป้ารายจังหวัดที่กำหนดไว้ตั้งแต่ต้น (ฐานอ้างอิง) · คลิกชื่อจังหวัดเพื่อดูรายหน่วยบริการ</div></div><div style="display:flex;gap:8px;align-items:center"><div class="quota-tog" onclick="event.stopPropagation()"><button class="quota-tog-btn on" id="qtog1" onclick="tkaSetQuotaMode(1)">จัดสรร 1</button><button class="quota-tog-btn" id="qtog2" style="display:none" onclick="tkaSetQuotaMode(2)">จัดสรร 2</button></div><button class="tka-fold" id="tkaQuotaFold" onclick="event.stopPropagation();tkaToggleQuota()">&#9656; ขยาย</button></div></div>
     <div id="tkaQuotaContent" style="padding:8px 12px 12px;overflow-x:auto;display:none"></div>
   </div>
+  <div id="tka70Card" style="background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:12px">
+    <div class="card-hd" style="cursor:pointer" onclick="tka70Toggle()"><div><span class="card-title">&#127919; เป้า TKA ปีงบ 2570 (ร่าง) เทียบปี 2569</span><div style="font-size:10px;color:var(--mut);margin-top:2px">โควตาเขต 1 Final = 3,198 เข่า · จัดสรรรายจังหวัด 70% ตามสัดส่วนปี 69 + 30% ตามประชากร ≥60 ปี</div></div><span id="tka70Fold" style="font-size:11px;color:var(--mut)">&#9656; ขยาย</span></div>
+    <div id="tka70Body" style="padding:8px 12px 12px;overflow-x:auto;display:none"></div>
+  </div>
 </div>
 <div id="tkaQuotaModal" onclick="if(event.target===this)tkaCloseQuotaModal()">
   <div id="tkaQuotaModalBox">
@@ -2332,6 +2336,34 @@ function tkaComputeProvAllocs(){
   }
   return {allocs,fy68Total,target,remaining};
 }
+/* ═══ เป้า TKA ปีงบ 2570 (ร่าง) — เพิ่มแบบ additive ไม่แตะตรรกะปี 2569 (2026-12-18)
+   โควตาเขต 1 Final 2570 = 3,198 เข่า (SP ortho 26 พ.ย.69 = 3,366 หักกันส่วนกลาง 5% = 168)
+   จัดสรรรายจังหวัด = 70% × สัดส่วนโควตาปี 69 + 30% × สัดส่วนประชากรอายุ ≥60 ปี (หน่วยสังกัด สป.สธ. 103 แห่ง ทุกกองทุน)
+   ประชากร: สปสช. UCINFO RptRegisPop-2 ก.ย.69 · ปัดเศษแบบ largest remainder ให้รวม = 3,198 */
+const TKA70={total:3198,prov:[
+  {p:'เชียงราย',q69:828,pop60:266229},{p:'เชียงใหม่',q69:677,pop60:275733},{p:'ลำปาง',q69:369,pop60:173659},{p:'น่าน',q69:322,pop60:97254},
+  {p:'ลำพูน',q69:444,pop60:91518},{p:'พะเยา',q69:295,pop60:104553},{p:'แพร่',q69:241,pop60:98994},{p:'แม่ฮ่องสอน',q69:24,pop60:43397}]};
+let tka70Open=false;
+function tka70Toggle(){
+  tka70Open=!tka70Open;
+  document.getElementById('tka70Body').style.display=tka70Open?'':'none';
+  document.getElementById('tka70Fold').innerHTML=tka70Open?'&#9662; ยุบ':'&#9656; ขยาย';
+}
+function tka70Render(){
+  try{
+    const el=document.getElementById('tka70Body');if(!el)return;
+    const T=TKA70.total,sq=TKA70.prov.reduce((s,r)=>s+r.q69,0),sp=TKA70.prov.reduce((s,r)=>s+r.pop60,0);
+    const raw=TKA70.prov.map(r=>T*(0.7*r.q69/sq+0.3*r.pop60/sp));
+    const q=raw.map(Math.floor);
+    raw.map((x,i)=>[x-q[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,T-q.reduce((s,v)=>s+v,0)).forEach(([,i])=>q[i]++);
+    const th='style="text-align:right;padding:3px 6px;font-weight:500"';
+    const tr=TKA70.prov.map((r,i)=>{const d=q[i]-r.q69;
+      return `<tr><td style="padding:3px 6px">${r.p}</td><td class="td-r" style="padding:3px 6px;font-family:monospace">${r.q69.toLocaleString()}</td><td class="td-r" style="padding:3px 6px;font-family:monospace">${r.pop60.toLocaleString()} <span style="color:var(--mut)">(${(r.pop60/sp*100).toFixed(1)}%)</span></td><td class="td-r" style="padding:3px 6px;font-family:monospace;font-weight:700;color:var(--accent)">${q[i].toLocaleString()}</td><td class="td-r" style="padding:3px 6px;font-family:monospace;color:${d<0?'#f87171':d>0?'#34d399':'var(--mut)'}">${d>0?'+':d<0?'−':''}${Math.abs(d).toLocaleString()}</td></tr>`}).join('');
+    const sum=q.reduce((s,v)=>s+v,0);
+    el.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="color:var(--mut)"><th style="text-align:left;padding:3px 6px;font-weight:500">จังหวัด</th><th ${th}>โควตาปี 2569</th><th ${th}>ปชก. ≥60 ปี (สัดส่วน)</th><th ${th}>เป้าปี 2570 (ร่าง)</th><th ${th}>เทียบปี 69</th></tr></thead><tbody>${tr}</tbody><tfoot><tr style="border-top:1px solid var(--line);font-weight:700"><td style="padding:4px 6px">รวมเขต 1</td><td class="td-r" style="padding:4px 6px;font-family:monospace">${sq.toLocaleString()}</td><td class="td-r" style="padding:4px 6px;font-family:monospace">${sp.toLocaleString()}</td><td class="td-r" style="padding:4px 6px;font-family:monospace;color:var(--accent)">${sum.toLocaleString()}</td><td class="td-r" style="padding:4px 6px;font-family:monospace;color:var(--mut)">${sum-sq>0?'+':sum-sq<0?'−':''}${Math.abs(sum-sq).toLocaleString()}</td></tr></tfoot></table><div style="font-size:10px;color:var(--mut);margin-top:6px;line-height:1.5">เป้าจังหวัด = 3,198 × (70% × สัดส่วนโควตาปี 69 + 30% × สัดส่วนประชากร ≥60 ปี) · โควตา 3,198 = ผลประชุม SP ortho 26 พ.ย.69 (3,366) หักกันส่วนกลาง 5% · ประชากร ≥60 ปี = รวมทุกกองทุน ของหน่วยสังกัด สป.สธ. 103 แห่ง (สปสช. UCINFO ก.ย.69) · <b>ฉบับร่าง รอยืนยัน</b> · ยังไม่มีเป้ามูลค่า (บาท) ปี 70</div>`;
+  }catch(e){}
+}
+tka70Render();
 function tkaRenderQuota(isAll){
   const wrap=document.getElementById('tkaQuotaWrap');
   if(!wrap)return;
